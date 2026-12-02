@@ -10,6 +10,20 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 PERIODS = ("morning", "daytime", "evening", "night")
+PERIOD_MAX_DEADLINES: Dict[str, float] = {
+    "morning": 180.0,
+    "daytime": 420.0,
+    "evening": 300.0,
+    "night": 540.0,
+}
+REQUIRED_VERSION = 2
+REQUIRED_DISTANCE_MODEL = "weighted_graph"
+REQUIRED_DAY_TYPE = "weekday"
+MIN_TRUCKS = 2
+MAX_TRUCKS = 5
+REQUIRED_TRUCK_CAPACITY = 10
+REQUIRED_TRUCK_INITIAL_LOAD = 0
+
 TIME_EPS = 1e-9
 ASTAR_PRUNE_EPS = 1e-12
 
@@ -71,7 +85,7 @@ class RoadGraph:
     edges: Dict[str, Edge]
     out_edges: Dict[str, List[Edge]]
     stations: Dict[str, Station]
-    station_by_node: Dict[str, Station]
+    station_by_node: Dict[str, Station]  # deprecated: use stations_by_node for multi-station nodes
     stations_by_node: Dict[str, List[Station]]
     trucks: Dict[str, Truck]
     events: List[ClosureEvent]
@@ -133,11 +147,30 @@ def validate_case(case: Dict[str, Any]) -> None:
     if not isinstance(case, dict):
         raise ValueError("Case root must be a JSON object")
 
+    version = case.get("version")
+    if type(version) is not int or version != REQUIRED_VERSION:
+        raise ValueError(f"case.version must be integer {REQUIRED_VERSION}, got {version!r}")
+
+    distance_model = case.get("distance_model")
+    if distance_model != REQUIRED_DISTANCE_MODEL:
+        raise ValueError(
+            f"case.distance_model must be {REQUIRED_DISTANCE_MODEL!r}, got {distance_model!r}"
+        )
+
+    day_type = case.get("day_type")
+    if day_type != REQUIRED_DAY_TYPE:
+        raise ValueError(f"case.day_type must be {REQUIRED_DAY_TYPE!r}, got {day_type!r}")
+
     period = case.get("period")
     if period not in PERIODS:
         raise ValueError(f"Invalid period: {period!r}; expected one of {PERIODS}")
 
-    _validate_positive_number(case.get("deadline_minutes"), "deadline_minutes")
+    deadline = _validate_positive_number(case.get("deadline_minutes"), "deadline_minutes")
+    max_deadline = PERIOD_MAX_DEADLINES[period]
+    if deadline > max_deadline:
+        raise ValueError(
+            f"deadline_minutes ({deadline}) exceeds max for {period!r} ({max_deadline})"
+        )
 
     if not isinstance(case.get("nodes"), list) or not case["nodes"]:
         raise ValueError("case.nodes must be a non-empty list")
@@ -170,6 +203,8 @@ def validate_case(case: Dict[str, Any]) -> None:
         v = _validate_nonempty_str(e.get("to"), f"edges[{i}].to")
         if u not in node_ids or v not in node_ids:
             raise ValueError(f"Edge {eid} references unknown node(s): {u!r} -> {v!r}")
+        if u == v:
+            raise ValueError(f"Self-loop edge is not allowed: {eid} ({u} -> {v})")
 
         _validate_positive_number(e.get("distance_km"), f"edges[{i}].distance_km")
 
@@ -181,9 +216,11 @@ def validate_case(case: Dict[str, Any]) -> None:
                 raise ValueError(f"Edge {eid} missing travel_minutes for period {p!r}")
             _validate_positive_number(tm[p], f"edges[{i}].travel_minutes.{p}")
 
-    if not isinstance(case.get("stations"), list):
-        raise ValueError("case.stations must be a list")
+    if not isinstance(case.get("stations"), list) or not case["stations"]:
+        raise ValueError("case.stations must be a non-empty list")
     station_ids: Set[str] = set()
+    total_available = 0
+    total_target = 0
     for i, s in enumerate(case["stations"]):
         if not isinstance(s, dict):
             raise ValueError(f"stations[{i}] must be an object")
@@ -196,12 +233,20 @@ def validate_case(case: Dict[str, Any]) -> None:
         if nid not in node_ids:
             raise ValueError(f"Station {sid} references unknown node_id: {nid!r}")
 
-        validate_amount(s.get("available"), f"stations[{i}].available")
-        validate_amount(s.get("target"), f"stations[{i}].target")
+        avail = validate_amount(s.get("available"), f"stations[{i}].available")
+        targ = validate_amount(s.get("target"), f"stations[{i}].target")
+        total_available += avail
+        total_target += targ
 
     if not isinstance(case.get("trucks"), list):
         raise ValueError("case.trucks must be a list")
+    n_trucks = len(case["trucks"])
+    if not (MIN_TRUCKS <= n_trucks <= MAX_TRUCKS):
+        raise ValueError(
+            f"Number of trucks must be between {MIN_TRUCKS} and {MAX_TRUCKS}, got {n_trucks}"
+        )
     truck_ids: Set[str] = set()
+    total_initial_load = 0
     for i, t in enumerate(case["trucks"]):
         if not isinstance(t, dict):
             raise ValueError(f"trucks[{i}] must be an object")
@@ -215,11 +260,20 @@ def validate_case(case: Dict[str, Any]) -> None:
             raise ValueError(f"Truck {tid} references unknown start_node_id: {nid!r}")
 
         cap = validate_amount(t.get("capacity"), f"trucks[{i}].capacity")
-        if cap <= 0:
-            raise ValueError(f"Truck {tid} capacity must be > 0")
+        if cap != REQUIRED_TRUCK_CAPACITY:
+            raise ValueError(f"Truck {tid} capacity must be {REQUIRED_TRUCK_CAPACITY}, got {cap}")
         init_load = validate_amount(t.get("initial_load", 0), f"trucks[{i}].initial_load")
-        if init_load > cap:
-            raise ValueError(f"Truck {tid} initial_load ({init_load}) exceeds capacity ({cap})")
+        if init_load != REQUIRED_TRUCK_INITIAL_LOAD:
+            raise ValueError(
+                f"Truck {tid} initial_load must be {REQUIRED_TRUCK_INITIAL_LOAD}, got {init_load}"
+            )
+        total_initial_load += init_load
+
+    if total_available + total_initial_load != total_target:
+        raise ValueError(
+            f"Scooter conservation violated: available ({total_available}) + "
+            f"initial_load ({total_initial_load}) != target ({total_target})"
+        )
 
     events = case.get("events", [])
     if not isinstance(events, list):
@@ -227,13 +281,21 @@ def validate_case(case: Dict[str, Any]) -> None:
     for i, ev in enumerate(events):
         if not isinstance(ev, dict):
             raise ValueError(f"events[{i}] must be an object")
-        _validate_nonneg_number(ev.get("at_minute"), f"events[{i}].at_minute")
+        at_min = _validate_positive_number(ev.get("at_minute"), f"events[{i}].at_minute")
+        if at_min >= deadline:
+            raise ValueError(
+                f"events[{i}].at_minute ({at_min}) must be < deadline_minutes ({deadline})"
+            )
         ev_edges = ev.get("edge_ids")
-        if not isinstance(ev_edges, list):
-            raise ValueError(f"events[{i}].edge_ids must be a list")
+        if not isinstance(ev_edges, list) or not ev_edges:
+            raise ValueError(f"events[{i}].edge_ids must be a non-empty list")
+        seen_ev_edges: Set[str] = set()
         for eid in ev_edges:
             if not isinstance(eid, str) or eid not in edge_ids:
                 raise ValueError(f"events[{i}] references unknown edge_id: {eid!r}")
+            if eid in seen_ev_edges:
+                raise ValueError(f"events[{i}] contains duplicate edge_id: {eid!r}")
+            seen_ev_edges.add(eid)
 
 
 def build_graph(case: Dict[str, Any]) -> RoadGraph:
@@ -442,19 +504,20 @@ def shortest_path(
     Returns PathResult(edge_ids=[], minutes=0.0, distance_km=0.0) if start_node == goal_node.
     Returns None if goal_node is unreachable.
     """
-    t0 = time.perf_counter()
-    graph.stats.queries += 1
-
     if period is None:
         period = graph.period
     if period not in PERIODS:
         raise ValueError(f"Invalid period: {period!r}")
+    if metric not in ("minutes", "distance_km"):
+        raise ValueError(f"Unsupported metric: {metric}")
+
+    t0 = time.perf_counter()
+    graph.stats.queries += 1
+
     if start_node not in graph.nodes or goal_node not in graph.nodes:
         return None
     if start_node == goal_node:
         return PathResult(edge_ids=[], minutes=0.0, distance_km=0.0)
-    if metric not in ("minutes", "distance_km"):
-        raise ValueError(f"Unsupported metric: {metric}")
 
     closed_set = frozenset(closed_edges) if closed_edges else frozenset()
     cache_key = (start_node, goal_node, period, closed_set, metric)
@@ -604,44 +667,70 @@ def attach_edge_ids(
 
 
 # ---------------------------------------------------------------------------
-# Online event-driven fleet state & local dynamic re-routing
+# Online event-driven routing engine & local dynamic re-routing
 # ---------------------------------------------------------------------------
 
-def init_fleet_state(graph: RoadGraph, solution: Dict[str, Any]) -> Dict[str, Any]:
-    """
-    Create mutable online fleet state from an initial solution without exposing
-    future closure events.
-    """
-    validate_solution(graph, solution, check_edge_connectivity=True)
-    plans: Dict[str, List[Dict[str, Any]]] = {
-        r["truck_id"]: [dict(s) for s in r["stops"]] for r in solution["routes"]
-    }
-    trucks_state: Dict[str, Dict[str, Any]] = {}
-    for tid, tr in graph.trucks.items():
-        trucks_state[tid] = {
-            "truck_id": tid,
-            "node": tr.start_node_id,
-            "load": tr.initial_load,
-            "distance_km": 0.0,
-            "minutes": 0.0,
-            "edge_ids": [],
-            "traversals": [],
-            "visits": [],
-            "stops": plans.get(tid, []),
-            "stop_index": 0,
-            "leg_remaining": None,
-            "leg_traversed": [],
-            "executed_stops": [],
-            "reroutes": [],
-            "unserved_stops": [],
-        }
-    return {
-        "current_minute": 0.0,
-        "closed_edges": set(),
-        "stock": {sid: st.available for sid, st in graph.stations.items()},
-        "trucks": trucks_state,
-        "reroute_log": [],
-    }
+def _validate_closure_event(
+    graph: RoadGraph,
+    event: ClosureEvent | Dict[str, Any],
+    current_minute: float,
+) -> ClosureEvent:
+    if isinstance(event, ClosureEvent):
+        at_min_raw = event.at_minute
+        ev_edges_raw: Any = list(event.edge_ids)
+    elif isinstance(event, dict):
+        if "at_minute" not in event or "edge_ids" not in event:
+            raise ValueError("Closure event must contain 'at_minute' and 'edge_ids'")
+        at_min_raw = event["at_minute"]
+        ev_edges_raw = event["edge_ids"]
+    else:
+        raise ValueError("Closure event must be a ClosureEvent or dict")
+
+    at_min = _validate_nonneg_number(at_min_raw, "event.at_minute")
+    if at_min < current_minute - TIME_EPS:
+        raise ValueError(
+            f"Closure event at_minute ({at_min}) is earlier than current simulation minute ({current_minute})"
+        )
+
+    if not isinstance(ev_edges_raw, (list, tuple)) or len(ev_edges_raw) == 0:
+        raise ValueError("event.edge_ids must be a non-empty list/tuple")
+
+    seen: Set[str] = set()
+    validated_edges: List[str] = []
+    for eid in ev_edges_raw:
+        if not isinstance(eid, str) or eid not in graph.edges:
+            raise ValueError(f"Unknown edge_id in closure event: {eid!r}")
+        if eid in seen:
+            raise ValueError(f"Duplicate edge_id in closure event: {eid!r}")
+        seen.add(eid)
+        validated_edges.append(eid)
+
+    return ClosureEvent(at_minute=at_min, edge_ids=tuple(validated_edges))
+
+
+def _initialize_leg_if_needed(
+    graph: RoadGraph,
+    st: Dict[str, Any],
+    closed: Set[str],
+    metric: str,
+) -> bool:
+    if st["leg_remaining"] is not None:
+        return True
+    stops = st["stops"]
+    idx = st["stop_index"]
+    if idx >= len(stops):
+        return True
+    stop = stops[idx]
+    if "edge_ids" in stop:
+        st["leg_remaining"] = list(stop["edge_ids"])
+        return True
+    target_node = graph.stations[stop["station_id"]].node_id
+    init_p = shortest_path(graph, st["node"], target_node, graph.period, closed, metric=metric)
+    if init_p is None:
+        st["unserved_stops"] = [s["station_id"] for s in stops[idx:]]
+        return False
+    st["leg_remaining"] = list(init_p.edge_ids)
+    return True
 
 
 def _reroute_active_leg(
@@ -688,6 +777,53 @@ def _reroute_active_leg(
     return True
 
 
+def init_fleet_state(
+    graph: RoadGraph,
+    solution: Dict[str, Any],
+    metric: str = "minutes",
+) -> Dict[str, Any]:
+    """
+    Create mutable online fleet state from an initial solution without exposing
+    future closure events. Pre-populates stop 0's active leg so closure events
+    can be handled immediately at any t >= 0.0.
+    """
+    validate_solution(graph, solution, check_edge_connectivity=True)
+    plans: Dict[str, List[Dict[str, Any]]] = {
+        r["truck_id"]: [dict(s) for s in r["stops"]] for r in solution["routes"]
+    }
+    closed: Set[str] = set()
+    trucks_state: Dict[str, Dict[str, Any]] = {}
+    for tid, tr in graph.trucks.items():
+        st: Dict[str, Any] = {
+            "truck_id": tid,
+            "node": tr.start_node_id,
+            "load": tr.initial_load,
+            "distance_km": 0.0,
+            "minutes": 0.0,
+            "edge_ids": [],
+            "traversals": [],
+            "visits": [],
+            "stops": plans.get(tid, []),
+            "stop_index": 0,
+            "leg_remaining": None,
+            "leg_traversed": [],
+            "in_transit_edge": None,
+            "executed_stops": [],
+            "reroutes": [],
+            "unserved_stops": [],
+        }
+        _initialize_leg_if_needed(graph, st, closed, metric=metric)
+        trucks_state[tid] = st
+
+    return {
+        "current_minute": 0.0,
+        "closed_edges": closed,
+        "stock": {sid: st.available for sid, st in graph.stations.items()},
+        "trucks": trucks_state,
+        "reroute_log": [],
+    }
+
+
 def apply_closure(
     graph: RoadGraph,
     event: ClosureEvent | Dict[str, Any],
@@ -697,22 +833,13 @@ def apply_closure(
 ) -> List[Dict[str, Any]]:
     """
     Independent online event entry point:
-    1. Reveals newly closed edges into fleet_state["closed_edges"].
-    2. If reoptimize_stops_fn is supplied, calls it to re-optimize remaining stops;
+    1. Strictly validates event timestamp (>= 0 and >= current_minute) and edge_ids.
+    2. Reveals newly closed edges into fleet_state["closed_edges"].
+    3. If reoptimize_stops_fn is supplied, calls it to re-optimize remaining stops;
        otherwise performs local A* leg re-routing for every affected truck.
     Returns the list of reroute log entries triggered by this closure.
     """
-    ev = (
-        event
-        if isinstance(event, ClosureEvent)
-        else ClosureEvent(
-            at_minute=_validate_nonneg_number(event.get("at_minute", 0.0), "event.at_minute"),
-            edge_ids=tuple(event.get("edge_ids", [])),
-        )
-    )
-    for eid in ev.edge_ids:
-        if eid not in graph.edges:
-            raise ValueError(f"Unknown edge_id in closure event: {eid!r}")
+    ev = _validate_closure_event(graph, event, fleet_state["current_minute"])
 
     fleet_state["current_minute"] = max(fleet_state["current_minute"], ev.at_minute)
     closed: Set[str] = fleet_state["closed_edges"]
@@ -725,6 +852,9 @@ def apply_closure(
     triggered: List[Dict[str, Any]] = []
     for tid in sorted(fleet_state["trucks"]):
         st = fleet_state["trucks"][tid]
+        if st["unserved_stops"]:
+            continue
+        _initialize_leg_if_needed(graph, st, closed, metric=metric)
         before = len(st["reroutes"])
         _reroute_active_leg(graph, st, closed, at_minute=ev.at_minute, metric=metric)
         if len(st["reroutes"]) > before:
@@ -732,6 +862,251 @@ def apply_closure(
             triggered.extend(new_entries)
             fleet_state["reroute_log"].extend(new_entries)
     return triggered
+
+
+class OnlineRoutingEngine:
+    """
+    Stateful event-driven simulation engine for true online execution.
+    Does NOT read case["events"] automatically; external callers advance time
+    with advance_to(minute) and inject unexpected closures via on_closure(event).
+    """
+
+    def __init__(
+        self,
+        case: Dict[str, Any] | RoadGraph,
+        solution: Dict[str, Any],
+        metric: str = "minutes",
+        strict_deadline: bool = False,
+        reoptimize_stops_fn: Optional[Callable[[RoadGraph, Dict[str, Any]], None]] = None,
+    ) -> None:
+        if metric not in ("minutes", "distance_km"):
+            raise ValueError(f"Unsupported metric: {metric}")
+        self.graph: RoadGraph = case if isinstance(case, RoadGraph) else build_graph(case)
+        self.metric = metric
+        self.strict_deadline = strict_deadline
+        self.reoptimize_stops_fn = reoptimize_stops_fn
+        self.fleet_state: Dict[str, Any] = init_fleet_state(self.graph, solution, metric=metric)
+        self._heap: List[Tuple[float, str]] = [
+            (0.0, tid) for tid in sorted(self.fleet_state["trucks"])
+        ]
+        heapq.heapify(self._heap)
+        self._error: Optional[str] = None
+
+    @property
+    def current_minute(self) -> float:
+        return float(self.fleet_state["current_minute"])
+
+    def _complete_arrival(self, st: Dict[str, Any], minute: float) -> None:
+        edge: Optional[Edge] = st.get("in_transit_edge")
+        if edge is not None:
+            st["edge_ids"].append(edge.id)
+            st["leg_traversed"].append(edge.id)
+            st["traversals"].append(
+                {
+                    "edge_id": edge.id,
+                    "depart_minute": minute - edge.travel_minutes[self.graph.period],
+                    "arrive_minute": minute,
+                }
+            )
+            st["distance_km"] += edge.distance_km
+            st["in_transit_edge"] = None
+        st["minutes"] = minute
+
+    def _step_until(self, target_minute: Optional[float]) -> None:
+        if self._error is not None:
+            return
+        period = self.graph.period
+        closed: Set[str] = self.fleet_state["closed_edges"]
+        stock: Dict[str, int] = self.fleet_state["stock"]
+        states: Dict[str, Dict[str, Any]] = self.fleet_state["trucks"]
+
+        try:
+            while self._heap:
+                next_min = self._heap[0][0]
+                if target_minute is not None and next_min > target_minute + TIME_EPS:
+                    break
+
+                minute, tid = heapq.heappop(self._heap)
+                self.fleet_state["current_minute"] = max(self.fleet_state["current_minute"], minute)
+                st = states[tid]
+                self._complete_arrival(st, minute)
+
+                if st["unserved_stops"]:
+                    continue
+
+                stops = st["stops"]
+                while st["stop_index"] < len(stops):
+                    if not _initialize_leg_if_needed(self.graph, st, closed, metric=self.metric):
+                        break
+
+                    if any(eid in closed for eid in st["leg_remaining"]):
+                        if self.reoptimize_stops_fn is not None:
+                            self.reoptimize_stops_fn(self.graph, self.fleet_state)
+                            stops = st["stops"]
+                            if st["stop_index"] >= len(stops):
+                                break
+                        else:
+                            before = len(st["reroutes"])
+                            ok_leg = _reroute_active_leg(
+                                self.graph, st, closed, at_minute=minute, metric=self.metric
+                            )
+                            if len(st["reroutes"]) > before:
+                                self.fleet_state["reroute_log"].extend(st["reroutes"][before:])
+                            if not ok_leg:
+                                break
+
+                    stop = stops[st["stop_index"]]
+                    sid = stop["station_id"]
+                    target_node = self.graph.stations[sid].node_id
+                    cur_node = st["node"]
+                    remaining: List[str] = st["leg_remaining"]
+
+                    if remaining:
+                        next_eid = remaining[0]
+                        edge = self.graph.edges[next_eid]
+                        if edge.from_node != cur_node or next_eid in closed:
+                            raise ValueError(
+                                f"{tid}: invalid or closed edge {next_eid} at {minute:.2f}m"
+                            )
+                        arrival = minute + edge.travel_minutes[period]
+                        if arrival > self.graph.deadline_minutes + TIME_EPS:
+                            msg = f"{tid}: deadline exceeded ({arrival:.2f} > {self.graph.deadline_minutes})"
+                            if self.strict_deadline:
+                                raise ValueError(msg)
+                            st["unserved_stops"] = [s["station_id"] for s in stops[st["stop_index"]:]]
+                            break
+
+                        st["in_transit_edge"] = edge
+                        st["node"] = edge.to_node
+                        st["leg_remaining"] = remaining[1:]
+                        heapq.heappush(self._heap, (arrival, tid))
+                        break
+
+                    if cur_node != target_node:
+                        raise ValueError(
+                            f"{tid}: path ended at {cur_node}, expected {target_node} ({sid})"
+                        )
+
+                    pickup = stop.get("pickup", 0)
+                    drop = stop.get("drop", 0)
+                    if drop > st["load"] or pickup > stock[sid] + drop:
+                        raise ValueError(f"{tid}: insufficient stock or load at {sid}")
+                    new_load = st["load"] - drop + pickup
+                    if new_load > self.graph.trucks[tid].capacity:
+                        raise ValueError(f"{tid}: capacity exceeded at {sid}")
+
+                    stock[sid] += drop - pickup
+                    st["load"] = new_load
+                    st["visits"].append(
+                        {
+                            "station_id": sid,
+                            "at_minute": minute,
+                            "pickup": pickup,
+                            "drop": drop,
+                            "load_after": new_load,
+                        }
+                    )
+                    exec_stop: Dict[str, Any] = {"station_id": sid}
+                    if pickup > 0:
+                        exec_stop["pickup"] = pickup
+                    if drop > 0:
+                        exec_stop["drop"] = drop
+                    exec_stop["edge_ids"] = list(st["leg_traversed"])
+                    st["executed_stops"].append(exec_stop)
+
+                    st["stop_index"] += 1
+                    st["leg_remaining"] = None
+                    st["leg_traversed"] = []
+
+            if target_minute is not None:
+                self.fleet_state["current_minute"] = max(
+                    self.fleet_state["current_minute"], target_minute
+                )
+        except ValueError as err:
+            self._error = str(err)
+
+    def advance_to(self, minute: float) -> None:
+        target = _validate_nonneg_number(minute, "minute")
+        if target < self.current_minute - TIME_EPS:
+            raise ValueError(
+                f"Cannot advance backwards from {self.current_minute} to {target}"
+            )
+        self._step_until(target)
+
+    def on_closure(self, event: ClosureEvent | Dict[str, Any]) -> List[Dict[str, Any]]:
+        ev = _validate_closure_event(self.graph, event, self.current_minute)
+        if ev.at_minute > self.current_minute + TIME_EPS:
+            self._step_until(ev.at_minute)
+        if self._error is not None:
+            return []
+        return apply_closure(
+            self.graph,
+            ev,
+            self.fleet_state,
+            metric=self.metric,
+            reoptimize_stops_fn=self.reoptimize_stops_fn,
+        )
+
+    def run_to_completion(self) -> None:
+        self._step_until(None)
+
+    def get_result(self) -> Dict[str, Any]:
+        if self._error is not None:
+            return {"ok": False, "error": self._error}
+
+        states = self.fleet_state["trucks"]
+        stock = self.fleet_state["stock"]
+        total_target = sum(s.target for s in self.graph.stations.values())
+        unmet = sum(max(0, s.target - stock[s.id]) for s in self.graph.stations.values())
+        route_list = list(states.values())
+        makespan = max((r["minutes"] for r in route_list), default=0.0)
+        total_distance = sum(r["distance_km"] for r in route_list)
+        vehicle_minutes = sum(r["minutes"] for r in route_list)
+        all_reroutes = [rr for r in route_list for rr in r["reroutes"]]
+        finished_all_stops = all(
+            r["stop_index"] >= len(r["stops"]) and r["in_transit_edge"] is None
+            for r in route_list
+        )
+        complete = (
+            finished_all_stops
+            and unmet == 0
+            and all(len(r["unserved_stops"]) == 0 and r["load"] == 0 for r in route_list)
+            and makespan <= self.graph.deadline_minutes + TIME_EPS
+        )
+
+        executed_solution = {
+            "routes": [
+                {"truck_id": tid, "stops": states[tid]["executed_stops"]}
+                for tid in sorted(states)
+                if states[tid]["executed_stops"]
+            ]
+        }
+
+        return {
+            "ok": True,
+            "metrics": {
+                "unmet_target": unmet,
+                "target_coverage": (1.0 - unmet / total_target) if total_target else 1.0,
+                "makespan_minutes": round(makespan, 6),
+                "distance_km": round(total_distance, 6),
+                "vehicle_minutes": round(vehicle_minutes, 6),
+                "reroute_count": len(all_reroutes),
+                "complete": complete,
+            },
+            "executed_solution": executed_solution,
+            "reroutes": all_reroutes,
+            "per_truck": {
+                tid: {
+                    "distance_km": round(st["distance_km"], 6),
+                    "minutes": round(st["minutes"], 6),
+                    "final_load": st["load"],
+                    "reroutes": st["reroutes"],
+                    "unserved_stops": st["unserved_stops"],
+                    "visits": st["visits"],
+                }
+                for tid, st in states.items()
+            },
+        }
 
 
 def online_reroute_sim(
@@ -742,180 +1117,23 @@ def online_reroute_sim(
     reoptimize_stops_fn: Optional[Callable[[RoadGraph, Dict[str, Any]], None]] = None,
 ) -> Dict[str, Any]:
     """
-    Replay-based online simulation with dynamic re-routing (no lookahead on future events).
-    Note: Currently performs local leg re-routing to the current target stop; it does not
-    re-order future stops unless a custom reoptimize_stops_fn hook is provided.
+    Replay driver over OnlineRoutingEngine using case.events sequentially
+    (no lookahead on future events).
     """
     try:
-        graph = case if isinstance(case, RoadGraph) else build_graph(case)
-        fleet_state = init_fleet_state(graph, solution)
+        engine = OnlineRoutingEngine(
+            case,
+            solution,
+            metric=metric,
+            strict_deadline=strict_deadline,
+            reoptimize_stops_fn=reoptimize_stops_fn,
+        )
+        for ev in engine.graph.events:
+            engine.on_closure(ev)
+        engine.run_to_completion()
+        return engine.get_result()
     except ValueError as err:
         return {"ok": False, "error": str(err)}
-
-    period = graph.period
-    closed: Set[str] = fleet_state["closed_edges"]
-    stock: Dict[str, int] = fleet_state["stock"]
-    states: Dict[str, Dict[str, Any]] = fleet_state["trucks"]
-
-    heap: List[Tuple[float, str]] = [(0.0, tid) for tid in sorted(states)]
-    heapq.heapify(heap)
-    events = graph.events
-    next_event = 0
-
-    try:
-        while heap:
-            minute, tid = heapq.heappop(heap)
-            while next_event < len(events) and events[next_event].at_minute <= minute + TIME_EPS:
-                closed.update(events[next_event].edge_ids)
-                next_event += 1
-
-            fleet_state["current_minute"] = max(fleet_state["current_minute"], minute)
-            st = states[tid]
-            stops = st["stops"]
-            st["minutes"] = minute
-
-            while st["stop_index"] < len(stops):
-                stop = stops[st["stop_index"]]
-                sid = stop["station_id"]
-                target_node = graph.stations[sid].node_id
-                cur_node = st["node"]
-
-                if st["leg_remaining"] is None:
-                    if "edge_ids" in stop:
-                        st["leg_remaining"] = list(stop["edge_ids"])
-                    else:
-                        init_p = shortest_path(graph, cur_node, target_node, period, closed, metric=metric)
-                        if init_p is None:
-                            st["unserved_stops"] = [s["station_id"] for s in stops[st["stop_index"]:]]
-                            break
-                        st["leg_remaining"] = list(init_p.edge_ids)
-
-                if any(eid in closed for eid in st["leg_remaining"]):
-                    if reoptimize_stops_fn is not None:
-                        reoptimize_stops_fn(graph, fleet_state)
-                        stops = st["stops"]
-                        if st["stop_index"] >= len(stops):
-                            break
-                        stop = stops[st["stop_index"]]
-                        sid = stop["station_id"]
-                        target_node = graph.stations[sid].node_id
-                    else:
-                        before = len(st["reroutes"])
-                        ok_leg = _reroute_active_leg(graph, st, closed, at_minute=minute, metric=metric)
-                        if len(st["reroutes"]) > before:
-                            fleet_state["reroute_log"].extend(st["reroutes"][before:])
-                        if not ok_leg:
-                            break
-
-                remaining: List[str] = st["leg_remaining"]
-
-                if remaining:
-                    next_eid = remaining[0]
-                    edge = graph.edges[next_eid]
-                    if edge.from_node != cur_node or next_eid in closed:
-                        raise ValueError(f"{tid}: invalid or closed edge {next_eid} at {minute:.2f}m")
-                    arrival = minute + edge.travel_minutes[period]
-                    if arrival > graph.deadline_minutes + TIME_EPS:
-                        msg = f"{tid}: deadline exceeded ({arrival:.2f} > {graph.deadline_minutes})"
-                        if strict_deadline:
-                            raise ValueError(msg)
-                        st["unserved_stops"] = [s["station_id"] for s in stops[st["stop_index"]:]]
-                        break
-
-                    st["edge_ids"].append(edge.id)
-                    st["leg_traversed"].append(edge.id)
-                    st["traversals"].append(
-                        {"edge_id": edge.id, "depart_minute": minute, "arrive_minute": arrival}
-                    )
-                    st["distance_km"] += edge.distance_km
-                    st["node"] = edge.to_node
-                    st["leg_remaining"] = remaining[1:]
-                    heapq.heappush(heap, (arrival, tid))
-                    break
-
-                if cur_node != target_node:
-                    raise ValueError(f"{tid}: path ended at {cur_node}, expected {target_node} ({sid})")
-
-                pickup = stop.get("pickup", 0)
-                drop = stop.get("drop", 0)
-                if drop > st["load"] or pickup > stock[sid] + drop:
-                    raise ValueError(f"{tid}: insufficient stock or load at {sid}")
-                new_load = st["load"] - drop + pickup
-                if new_load > graph.trucks[tid].capacity:
-                    raise ValueError(f"{tid}: capacity exceeded at {sid}")
-
-                stock[sid] += drop - pickup
-                st["load"] = new_load
-                st["visits"].append(
-                    {
-                        "station_id": sid,
-                        "at_minute": minute,
-                        "pickup": pickup,
-                        "drop": drop,
-                        "load_after": new_load,
-                    }
-                )
-                exec_stop: Dict[str, Any] = {"station_id": sid}
-                if pickup > 0:
-                    exec_stop["pickup"] = pickup
-                if drop > 0:
-                    exec_stop["drop"] = drop
-                exec_stop["edge_ids"] = list(st["leg_traversed"])
-                st["executed_stops"].append(exec_stop)
-
-                st["stop_index"] += 1
-                st["leg_remaining"] = None
-                st["leg_traversed"] = []
-
-    except ValueError as err:
-        return {"ok": False, "error": str(err)}
-
-    total_target = sum(s.target for s in graph.stations.values())
-    unmet = sum(max(0, s.target - stock[s.id]) for s in graph.stations.values())
-    route_list = list(states.values())
-    makespan = max((r["minutes"] for r in route_list), default=0.0)
-    total_distance = sum(r["distance_km"] for r in route_list)
-    vehicle_minutes = sum(r["minutes"] for r in route_list)
-    all_reroutes = [rr for r in route_list for rr in r["reroutes"]]
-    complete = (
-        unmet == 0
-        and all(len(r["unserved_stops"]) == 0 and r["load"] == 0 for r in route_list)
-        and makespan <= graph.deadline_minutes + TIME_EPS
-    )
-
-    executed_solution = {
-        "routes": [
-            {"truck_id": tid, "stops": states[tid]["executed_stops"]}
-            for tid in sorted(states)
-            if states[tid]["executed_stops"]
-        ]
-    }
-
-    return {
-        "ok": True,
-        "metrics": {
-            "unmet_target": unmet,
-            "target_coverage": (1.0 - unmet / total_target) if total_target else 1.0,
-            "makespan_minutes": round(makespan, 6),
-            "distance_km": round(total_distance, 6),
-            "vehicle_minutes": round(vehicle_minutes, 6),
-            "reroute_count": len(all_reroutes),
-            "complete": complete,
-        },
-        "executed_solution": executed_solution,
-        "reroutes": all_reroutes,
-        "per_truck": {
-            tid: {
-                "distance_km": round(st["distance_km"], 6),
-                "minutes": round(st["minutes"], 6),
-                "final_load": st["load"],
-                "reroutes": st["reroutes"],
-                "unserved_stops": st["unserved_stops"],
-                "visits": st["visits"],
-            }
-            for tid, st in states.items()
-        },
-    }
 
 
 # ---------------------------------------------------------------------------
@@ -939,6 +1157,8 @@ def _make_demo_case() -> Dict[str, Any]:
         "version": 2,
         "id": "demo_closure_detour",
         "period": "morning",
+        "day_type": "weekday",
+        "distance_model": "weighted_graph",
         "deadline_minutes": 180,
         "nodes": [
             {"id": "A", "x_km": 0.0, "y_km": 0.0},
@@ -974,7 +1194,9 @@ def _run_self_tests() -> None:
     g = build_graph(case)
     assert g.coords_complete is True
 
-    # 1. A* matches Dijkstra across all node pairs and metrics
+    # 1. A* matches Dijkstra across all node pairs & metrics; argument validation runs first
+    _expect_error(lambda: shortest_path(g, "A", "A", metric="invalid"), "invalid metric on u==v")
+    _expect_error(lambda: shortest_path(g, "A", "A", period="weekend"), "invalid period on u==v")
     for u in g.nodes:
         for v in g.nodes:
             for metric in ("minutes", "distance_km"):
@@ -1005,16 +1227,29 @@ def _run_self_tests() -> None:
     assert m["reroute_count"] == 1
     assert res["executed_solution"]["routes"][0]["stops"][1]["edge_ids"] == ["A_X", "X_C", "C_D"]
 
-    # 3. Independent apply_closure() entry point
-    fleet = init_fleet_state(g, plan_with_edges)
-    fleet["trucks"]["v0"]["stop_index"] = 1
-    fleet["trucks"]["v0"]["node"] = "X"
-    fleet["trucks"]["v0"]["leg_remaining"] = ["X_D"]
-    triggered = apply_closure(g, {"at_minute": 1.0, "edge_ids": ["X_D", "D_X"]}, fleet)
+    # 3. True streaming OnlineRoutingEngine (ignoring static case["events"])
+    case_no_events = json.loads(json.dumps(case))
+    case_no_events["events"] = []
+    engine = OnlineRoutingEngine(case_no_events, plan_with_edges)
+    engine.advance_to(1.0)
+    triggered = engine.on_closure({"at_minute": 1.0, "edge_ids": ["X_D", "D_X"]})
     assert len(triggered) == 1
-    assert fleet["trucks"]["v0"]["leg_remaining"] == ["X_C", "C_D"]
+    assert engine.fleet_state["trucks"]["v0"]["leg_remaining"] == ["X_C", "C_D"]
+    engine.advance_to(10.0)
+    stream_res = engine.get_result()
+    assert stream_res["ok"] is True
+    assert stream_res["metrics"] == m
+    assert stream_res["executed_solution"] == res["executed_solution"]
 
-    # 4. Unreachable node when all detour edges are closed
+    # 4. Strict closure event checks in on_closure / apply_closure
+    _expect_error(lambda: engine.on_closure({"at_minute": -1.0, "edge_ids": ["X_C"]}), "negative event time")
+    _expect_error(lambda: engine.on_closure({"at_minute": 5.0, "edge_ids": ["X_C"]}), "backdated event")
+    _expect_error(lambda: engine.on_closure({"at_minute": 10.0, "edge_ids": []}), "empty event edge_ids")
+    _expect_error(lambda: engine.on_closure({"at_minute": 10.0, "edge_ids": ["X_C", "X_C"]}), "duplicate event edge_ids")
+    _expect_error(lambda: engine.on_closure({"at_minute": 10.0, "edge_ids": ["NO_SUCH_EDGE"]}), "unknown event edge_id")
+    _expect_error(lambda: apply_closure(g, ClosureEvent(at_minute=-0.5, edge_ids=("X_C",)), init_fleet_state(g, plan_with_edges)), "negative ClosureEvent")
+
+    # 5. Unreachable node when all detour edges are closed
     blocked_case = json.loads(json.dumps(case))
     blocked_case["events"].append({"at_minute": 1, "edge_ids": ["X_C", "C_X"]})
     res_blocked = online_reroute_sim(blocked_case, plan_with_edges)
@@ -1022,32 +1257,69 @@ def _run_self_tests() -> None:
     assert res_blocked["metrics"]["complete"] is False
     assert res_blocked["per_truck"]["v0"]["unserved_stops"] == ["d"]
 
-    # 5. Partial coordinates disable A* heuristic safely
+    # 6. Partial coordinates disable A* heuristic safely
     partial_case = json.loads(json.dumps(case))
     del partial_case["nodes"][2]["x_km"]
     g_partial = build_graph(partial_case)
     assert g_partial.coords_complete is False
     assert g_partial.min_km_per_euclid == 0.0
 
-    # 6. Strict case and solution validation
-    bad_sol_float = {
-        "routes": [{"truck_id": "v0", "stops": [{"station_id": "a", "pickup": 3.8}]}]
-    }
-    _expect_error(lambda: validate_solution(g, bad_sol_float), "float pickup")
-    bad_sol_bool = {
-        "routes": [{"truck_id": "v0", "stops": [{"station_id": "a", "pickup": True}]}]
-    }
-    _expect_error(lambda: validate_solution(g, bad_sol_bool), "bool pickup")
-    bad_sol_extra = {"routes": [], "extra": 1}
-    _expect_error(lambda: validate_solution(g, bad_sol_extra), "extra root key")
-    bad_sol_edge = {
-        "routes": [{"truck_id": "v0", "stops": [{"station_id": "d", "drop": 0, "edge_ids": ["B_D"]}]}]
-    }
-    _expect_error(lambda: validate_solution(g, bad_sol_edge), "disconnected edge_ids")
+    # 7. Multi-station on same node support
+    multi_case = json.loads(json.dumps(case))
+    multi_case["stations"].append({"id": "a2", "node_id": "A", "available": 0, "target": 0})
+    g_multi = build_graph(multi_case)
+    assert [s.id for s in g_multi.stations_by_node["A"]] == ["a", "a2"]
 
-    bad_case_dup = json.loads(json.dumps(case))
-    bad_case_dup["edges"].append(dict(bad_case_dup["edges"][0]))
-    _expect_error(lambda: build_graph(bad_case_dup), "duplicate edge id")
+    # 8. Strict case.json & solution.json validation
+    for field_name in ("version", "distance_model", "day_type"):
+        bad = json.loads(json.dumps(case))
+        del bad[field_name]
+        _expect_error(lambda b=bad: build_graph(b), f"missing {field_name}")
+
+    bad_self = json.loads(json.dumps(case))
+    bad_self["edges"].append({
+        "id": "A_A", "from": "A", "to": "A", "distance_km": 1.0,
+        "travel_minutes": {"morning": 1.0, "daytime": 1.0, "evening": 1.0, "night": 1.0},
+    })
+    _expect_error(lambda: build_graph(bad_self), "self-loop edge")
+
+    bad_dl = json.loads(json.dumps(case))
+    bad_dl["deadline_minutes"] = 181
+    _expect_error(lambda: build_graph(bad_dl), "deadline exceeds morning max")
+
+    bad_ev_after = json.loads(json.dumps(case))
+    bad_ev_after["events"] = [{"at_minute": 180, "edge_ids": ["X_D"]}]
+    _expect_error(lambda: build_graph(bad_ev_after), "event at deadline")
+
+    bad_ev_empty = json.loads(json.dumps(case))
+    bad_ev_empty["events"] = [{"at_minute": 1, "edge_ids": []}]
+    _expect_error(lambda: build_graph(bad_ev_empty), "empty event edge_ids")
+
+    bad_ev_dup = json.loads(json.dumps(case))
+    bad_ev_dup["events"] = [{"at_minute": 1, "edge_ids": ["X_D", "X_D"]}]
+    _expect_error(lambda: build_graph(bad_ev_dup), "duplicate event edge_ids")
+
+    bad_bal = json.loads(json.dumps(case))
+    bad_bal["stations"][0]["available"] += 1
+    _expect_error(lambda: build_graph(bad_bal), "unbalanced scooters")
+
+    bad_trucks = json.loads(json.dumps(case))
+    bad_trucks["trucks"] = [bad_trucks["trucks"][0]]
+    _expect_error(lambda: build_graph(bad_trucks), "fewer than 2 trucks")
+
+    _expect_error(
+        lambda: validate_solution(g, {"routes": [{"truck_id": "v0", "stops": [{"station_id": "a", "pickup": 3.8}]}]}),
+        "float pickup",
+    )
+    _expect_error(
+        lambda: validate_solution(g, {"routes": [{"truck_id": "v0", "stops": [{"station_id": "a", "pickup": True}]}]}),
+        "bool pickup",
+    )
+    _expect_error(lambda: validate_solution(g, {"routes": [], "extra": 1}), "extra root key")
+    _expect_error(
+        lambda: validate_solution(g, {"routes": [{"truck_id": "v0", "stops": [{"station_id": "d", "drop": 0, "edge_ids": ["B_D"]}]}]}),
+        "disconnected edge_ids",
+    )
 
     print("[OK] All self-tests passed:")
     print(json.dumps(m, ensure_ascii=False, indent=2))
