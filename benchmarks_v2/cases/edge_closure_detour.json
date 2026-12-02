@@ -1,0 +1,192 @@
+{
+  "version": 2,
+  "id": "edge_closure_detour",
+  "difficulty": "edge",
+  "period": "morning",
+  "day_type": "weekday",
+  "deadline_minutes": 180,
+  "synthetic": true,
+  "distance_model": "weighted_graph",
+  "nodes": [
+    {
+      "id": "A"
+    },
+    {
+      "id": "B"
+    },
+    {
+      "id": "C"
+    },
+    {
+      "id": "D"
+    },
+    {
+      "id": "X"
+    }
+  ],
+  "edges": [
+    {
+      "id": "A_X",
+      "from": "A",
+      "to": "X",
+      "distance_km": 1,
+      "travel_minutes": {
+        "morning": 2,
+        "daytime": 2,
+        "evening": 2,
+        "night": 2
+      }
+    },
+    {
+      "id": "X_A",
+      "from": "X",
+      "to": "A",
+      "distance_km": 1,
+      "travel_minutes": {
+        "morning": 2,
+        "daytime": 2,
+        "evening": 2,
+        "night": 2
+      }
+    },
+    {
+      "id": "X_D",
+      "from": "X",
+      "to": "D",
+      "distance_km": 1,
+      "travel_minutes": {
+        "morning": 2,
+        "daytime": 2,
+        "evening": 10,
+        "night": 2
+      }
+    },
+    {
+      "id": "D_X",
+      "from": "D",
+      "to": "X",
+      "distance_km": 1,
+      "travel_minutes": {
+        "morning": 2,
+        "daytime": 2,
+        "evening": 2,
+        "night": 2
+      }
+    },
+    {
+      "id": "X_C",
+      "from": "X",
+      "to": "C",
+      "distance_km": 1.2,
+      "travel_minutes": {
+        "morning": 3,
+        "daytime": 3,
+        "evening": 3,
+        "night": 3
+      }
+    },
+    {
+      "id": "C_X",
+      "from": "C",
+      "to": "X",
+      "distance_km": 1.2,
+      "travel_minutes": {
+        "morning": 3,
+        "daytime": 3,
+        "evening": 3,
+        "night": 3
+      }
+    },
+    {
+      "id": "C_D",
+      "from": "C",
+      "to": "D",
+      "distance_km": 1.2,
+      "travel_minutes": {
+        "morning": 3,
+        "daytime": 3,
+        "evening": 3,
+        "night": 3
+      }
+    },
+    {
+      "id": "D_C",
+      "from": "D",
+      "to": "C",
+      "distance_km": 1.2,
+      "travel_minutes": {
+        "morning": 3,
+        "daytime": 3,
+        "evening": 3,
+        "night": 3
+      }
+    },
+    {
+      "id": "B_D",
+      "from": "B",
+      "to": "D",
+      "distance_km": 1.5,
+      "travel_minutes": {
+        "morning": 3,
+        "daytime": 3,
+        "evening": 3,
+        "night": 3
+      }
+    },
+    {
+      "id": "D_B",
+      "from": "D",
+      "to": "B",
+      "distance_km": 1.5,
+      "travel_minutes": {
+        "morning": 3,
+        "daytime": 3,
+        "evening": 3,
+        "night": 3
+      }
+    }
+  ],
+  "stations": [
+    {
+      "id": "a",
+      "node_id": "A",
+      "available": 6,
+      "target": 0
+    },
+    {
+      "id": "b",
+      "node_id": "B",
+      "available": 6,
+      "target": 0
+    },
+    {
+      "id": "d",
+      "node_id": "D",
+      "available": 138,
+      "target": 150
+    }
+  ],
+  "trucks": [
+    {
+      "id": "v0",
+      "start_node_id": "A",
+      "capacity": 10,
+      "initial_load": 0
+    },
+    {
+      "id": "v1",
+      "start_node_id": "B",
+      "capacity": 10,
+      "initial_load": 0
+    }
+  ],
+  "events": [
+    {
+      "at_minute": 1,
+      "edge_ids": [
+        "X_D",
+        "D_X"
+      ]
+    }
+  ]
+}

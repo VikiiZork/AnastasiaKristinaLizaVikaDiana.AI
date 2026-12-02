@@ -1,0 +1,12 @@
+{
+  "solution": {
+    "routes": []
+  },
+  "expected": {
+    "makespan_minutes": 0,
+    "distance_km": 0,
+    "unmet_target": 0,
+    "reroute_count": 0,
+    "complete": true
+  }
+}

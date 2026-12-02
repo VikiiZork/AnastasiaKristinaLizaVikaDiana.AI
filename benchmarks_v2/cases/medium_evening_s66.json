@@ -1,0 +1,1218 @@
+{
+  "version": 2,
+  "id": "medium_evening_s66",
+  "difficulty": "medium",
+  "period": "evening",
+  "day_type": "weekday",
+  "deadline_minutes": 300,
+  "synthetic": true,
+  "distance_model": "weighted_graph",
+  "nodes": [
+    {
+      "id": "n000",
+      "x_km": 0.0,
+      "y_km": 0.0
+    },
+    {
+      "id": "n001",
+      "x_km": 0.65,
+      "y_km": 0.0
+    },
+    {
+      "id": "n002",
+      "x_km": 1.3,
+      "y_km": 0.0
+    },
+    {
+      "id": "n003",
+      "x_km": 1.9500000000000002,
+      "y_km": 0.0
+    },
+    {
+      "id": "n004",
+      "x_km": 2.6,
+      "y_km": 0.0
+    },
+    {
+      "id": "n005",
+      "x_km": 3.25,
+      "y_km": 0.0
+    },
+    {
+      "id": "n006",
+      "x_km": 0.0,
+      "y_km": 0.65
+    },
+    {
+      "id": "n007",
+      "x_km": 0.65,
+      "y_km": 0.65
+    },
+    {
+      "id": "n008",
+      "x_km": 1.3,
+      "y_km": 0.65
+    },
+    {
+      "id": "n009",
+      "x_km": 1.9500000000000002,
+      "y_km": 0.65
+    },
+    {
+      "id": "n010",
+      "x_km": 2.6,
+      "y_km": 0.65
+    },
+    {
+      "id": "n011",
+      "x_km": 3.25,
+      "y_km": 0.65
+    },
+    {
+      "id": "n012",
+      "x_km": 0.0,
+      "y_km": 1.3
+    },
+    {
+      "id": "n013",
+      "x_km": 0.65,
+      "y_km": 1.3
+    },
+    {
+      "id": "n014",
+      "x_km": 1.3,
+      "y_km": 1.3
+    },
+    {
+      "id": "n015",
+      "x_km": 1.9500000000000002,
+      "y_km": 1.3
+    },
+    {
+      "id": "n016",
+      "x_km": 2.6,
+      "y_km": 1.3
+    },
+    {
+      "id": "n017",
+      "x_km": 3.25,
+      "y_km": 1.3
+    },
+    {
+      "id": "n018",
+      "x_km": 0.0,
+      "y_km": 1.9500000000000002
+    },
+    {
+      "id": "n019",
+      "x_km": 0.65,
+      "y_km": 1.9500000000000002
+    },
+    {
+      "id": "n020",
+      "x_km": 1.3,
+      "y_km": 1.9500000000000002
+    },
+    {
+      "id": "n021",
+      "x_km": 1.9500000000000002,
+      "y_km": 1.9500000000000002
+    },
+    {
+      "id": "n022",
+      "x_km": 2.6,
+      "y_km": 1.9500000000000002
+    },
+    {
+      "id": "n023",
+      "x_km": 3.25,
+      "y_km": 1.9500000000000002
+    }
+  ],
+  "edges": [
+    {
+      "id": "n000_n001",
+      "from": "n000",
+      "to": "n001",
+      "distance_km": 0.7,
+      "travel_minutes": {
+        "morning": 2.32,
+        "daytime": 1.6,
+        "evening": 1.83,
+        "night": 1.48
+      }
+    },
+    {
+      "id": "n001_n000",
+      "from": "n001",
+      "to": "n000",
+      "distance_km": 0.7,
+      "travel_minutes": {
+        "morning": 1.96,
+        "daytime": 1.57,
+        "evening": 2.15,
+        "night": 1.14
+      }
+    },
+    {
+      "id": "n000_n006",
+      "from": "n000",
+      "to": "n006",
+      "distance_km": 1.05,
+      "travel_minutes": {
+        "morning": 2.56,
+        "daytime": 2.6,
+        "evening": 2.68,
+        "night": 2.04
+      }
+    },
+    {
+      "id": "n006_n000",
+      "from": "n006",
+      "to": "n000",
+      "distance_km": 1.05,
+      "travel_minutes": {
+        "morning": 3.09,
+        "daytime": 2.1,
+        "evening": 2.87,
+        "night": 2.29
+      }
+    },
+    {
+      "id": "n001_n002",
+      "from": "n001",
+      "to": "n002",
+      "distance_km": 0.82,
+      "travel_minutes": {
+        "morning": 1.93,
+        "daytime": 1.68,
+        "evening": 2.3,
+        "night": 1.79
+      }
+    },
+    {
+      "id": "n002_n001",
+      "from": "n002",
+      "to": "n001",
+      "distance_km": 0.82,
+      "travel_minutes": {
+        "morning": 2.27,
+        "daytime": 2.04,
+        "evening": 2.49,
+        "night": 1.76
+      }
+    },
+    {
+      "id": "n001_n007",
+      "from": "n001",
+      "to": "n007",
+      "distance_km": 1.0,
+      "travel_minutes": {
+        "morning": 3.21,
+        "daytime": 2.11,
+        "evening": 3.15,
+        "night": 1.87
+      }
+    },
+    {
+      "id": "n007_n001",
+      "from": "n007",
+      "to": "n001",
+      "distance_km": 1.0,
+      "travel_minutes": {
+        "morning": 2.61,
+        "daytime": 1.88,
+        "evening": 3.2,
+        "night": 1.61
+      }
+    },
+    {
+      "id": "n002_n003",
+      "from": "n002",
+      "to": "n003",
+      "distance_km": 0.89,
+      "travel_minutes": {
+        "morning": 2.0,
+        "daytime": 1.79,
+        "evening": 2.22,
+        "night": 1.31
+      }
+    },
+    {
+      "id": "n003_n002",
+      "from": "n003",
+      "to": "n002",
+      "distance_km": 0.89,
+      "travel_minutes": {
+        "morning": 2.34,
+        "daytime": 2.06,
+        "evening": 2.73,
+        "night": 1.84
+      }
+    },
+    {
+      "id": "n002_n008",
+      "from": "n002",
+      "to": "n008",
+      "distance_km": 1.01,
+      "travel_minutes": {
+        "morning": 2.18,
+        "daytime": 2.35,
+        "evening": 2.4,
+        "night": 1.69
+      }
+    },
+    {
+      "id": "n008_n002",
+      "from": "n008",
+      "to": "n002",
+      "distance_km": 1.01,
+      "travel_minutes": {
+        "morning": 2.94,
+        "daytime": 1.9,
+        "evening": 3.28,
+        "night": 2.12
+      }
+    },
+    {
+      "id": "n003_n004",
+      "from": "n003",
+      "to": "n004",
+      "distance_km": 1.0,
+      "travel_minutes": {
+        "morning": 2.52,
+        "daytime": 2.39,
+        "evening": 3.43,
+        "night": 1.92
+      }
+    },
+    {
+      "id": "n004_n003",
+      "from": "n004",
+      "to": "n003",
+      "distance_km": 1.0,
+      "travel_minutes": {
+        "morning": 3.0,
+        "daytime": 2.31,
+        "evening": 2.58,
+        "night": 1.46
+      }
+    },
+    {
+      "id": "n003_n009",
+      "from": "n003",
+      "to": "n009",
+      "distance_km": 0.94,
+      "travel_minutes": {
+        "morning": 2.13,
+        "daytime": 1.79,
+        "evening": 3.38,
+        "night": 1.51
+      }
+    },
+    {
+      "id": "n009_n003",
+      "from": "n009",
+      "to": "n003",
+      "distance_km": 0.94,
+      "travel_minutes": {
+        "morning": 2.27,
+        "daytime": 1.57,
+        "evening": 3.13,
+        "night": 1.98
+      }
+    },
+    {
+      "id": "n004_n005",
+      "from": "n004",
+      "to": "n005",
+      "distance_km": 0.86,
+      "travel_minutes": {
+        "morning": 2.17,
+        "daytime": 1.4,
+        "evening": 2.6,
+        "night": 1.28
+      }
+    },
+    {
+      "id": "n005_n004",
+      "from": "n005",
+      "to": "n004",
+      "distance_km": 0.86,
+      "travel_minutes": {
+        "morning": 2.54,
+        "daytime": 2.04,
+        "evening": 2.8,
+        "night": 1.8
+      }
+    },
+    {
+      "id": "n004_n010",
+      "from": "n004",
+      "to": "n010",
+      "distance_km": 0.94,
+      "travel_minutes": {
+        "morning": 2.5,
+        "daytime": 2.19,
+        "evening": 2.41,
+        "night": 1.64
+      }
+    },
+    {
+      "id": "n010_n004",
+      "from": "n010",
+      "to": "n004",
+      "distance_km": 0.94,
+      "travel_minutes": {
+        "morning": 2.9,
+        "daytime": 1.99,
+        "evening": 2.47,
+        "night": 1.54
+      }
+    },
+    {
+      "id": "n005_n011",
+      "from": "n005",
+      "to": "n011",
+      "distance_km": 0.69,
+      "travel_minutes": {
+        "morning": 2.31,
+        "daytime": 1.23,
+        "evening": 1.61,
+        "night": 1.06
+      }
+    },
+    {
+      "id": "n011_n005",
+      "from": "n011",
+      "to": "n005",
+      "distance_km": 0.69,
+      "travel_minutes": {
+        "morning": 1.52,
+        "daytime": 1.15,
+        "evening": 1.91,
+        "night": 1.09
+      }
+    },
+    {
+      "id": "n006_n007",
+      "from": "n006",
+      "to": "n007",
+      "distance_km": 0.82,
+      "travel_minutes": {
+        "morning": 2.39,
+        "daytime": 1.7,
+        "evening": 2.85,
+        "night": 1.52
+      }
+    },
+    {
+      "id": "n007_n006",
+      "from": "n007",
+      "to": "n006",
+      "distance_km": 0.82,
+      "travel_minutes": {
+        "morning": 2.04,
+        "daytime": 2.05,
+        "evening": 3.02,
+        "night": 1.35
+      }
+    },
+    {
+      "id": "n006_n012",
+      "from": "n006",
+      "to": "n012",
+      "distance_km": 1.0,
+      "travel_minutes": {
+        "morning": 2.99,
+        "daytime": 2.46,
+        "evening": 3.28,
+        "night": 2.16
+      }
+    },
+    {
+      "id": "n012_n006",
+      "from": "n012",
+      "to": "n006",
+      "distance_km": 1.0,
+      "travel_minutes": {
+        "morning": 3.33,
+        "daytime": 2.05,
+        "evening": 2.94,
+        "night": 1.85
+      }
+    },
+    {
+      "id": "n007_n008",
+      "from": "n007",
+      "to": "n008",
+      "distance_km": 0.73,
+      "travel_minutes": {
+        "morning": 1.78,
+        "daytime": 1.36,
+        "evening": 2.55,
+        "night": 1.07
+      }
+    },
+    {
+      "id": "n008_n007",
+      "from": "n008",
+      "to": "n007",
+      "distance_km": 0.73,
+      "travel_minutes": {
+        "morning": 1.69,
+        "daytime": 1.24,
+        "evening": 2.68,
+        "night": 1.54
+      }
+    },
+    {
+      "id": "n007_n013",
+      "from": "n007",
+      "to": "n013",
+      "distance_km": 0.88,
+      "travel_minutes": {
+        "morning": 2.69,
+        "daytime": 2.13,
+        "evening": 2.15,
+        "night": 1.26
+      }
+    },
+    {
+      "id": "n013_n007",
+      "from": "n013",
+      "to": "n007",
+      "distance_km": 0.88,
+      "travel_minutes": {
+        "morning": 2.16,
+        "daytime": 1.68,
+        "evening": 2.76,
+        "night": 1.43
+      }
+    },
+    {
+      "id": "n008_n009",
+      "from": "n008",
+      "to": "n009",
+      "distance_km": 0.82,
+      "travel_minutes": {
+        "morning": 1.91,
+        "daytime": 1.35,
+        "evening": 2.14,
+        "night": 1.65
+      }
+    },
+    {
+      "id": "n009_n008",
+      "from": "n009",
+      "to": "n008",
+      "distance_km": 0.82,
+      "travel_minutes": {
+        "morning": 2.75,
+        "daytime": 1.76,
+        "evening": 1.97,
+        "night": 1.62
+      }
+    },
+    {
+      "id": "n008_n014",
+      "from": "n008",
+      "to": "n014",
+      "distance_km": 0.9,
+      "travel_minutes": {
+        "morning": 2.44,
+        "daytime": 1.64,
+        "evening": 2.33,
+        "night": 1.43
+      }
+    },
+    {
+      "id": "n014_n008",
+      "from": "n014",
+      "to": "n008",
+      "distance_km": 0.9,
+      "travel_minutes": {
+        "morning": 1.98,
+        "daytime": 1.68,
+        "evening": 2.88,
+        "night": 1.48
+      }
+    },
+    {
+      "id": "n009_n010",
+      "from": "n009",
+      "to": "n010",
+      "distance_km": 1.04,
+      "travel_minutes": {
+        "morning": 2.6,
+        "daytime": 2.11,
+        "evening": 3.12,
+        "night": 1.87
+      }
+    },
+    {
+      "id": "n010_n009",
+      "from": "n010",
+      "to": "n009",
+      "distance_km": 1.04,
+      "travel_minutes": {
+        "morning": 3.28,
+        "daytime": 2.55,
+        "evening": 3.38,
+        "night": 1.68
+      }
+    },
+    {
+      "id": "n009_n015",
+      "from": "n009",
+      "to": "n015",
+      "distance_km": 0.75,
+      "travel_minutes": {
+        "morning": 1.62,
+        "daytime": 1.5,
+        "evening": 2.22,
+        "night": 1.46
+      }
+    },
+    {
+      "id": "n015_n009",
+      "from": "n015",
+      "to": "n009",
+      "distance_km": 0.75,
+      "travel_minutes": {
+        "morning": 2.03,
+        "daytime": 1.63,
+        "evening": 1.95,
+        "night": 1.34
+      }
+    },
+    {
+      "id": "n010_n011",
+      "from": "n010",
+      "to": "n011",
+      "distance_km": 1.0,
+      "travel_minutes": {
+        "morning": 3.28,
+        "daytime": 2.53,
+        "evening": 2.58,
+        "night": 1.74
+      }
+    },
+    {
+      "id": "n011_n010",
+      "from": "n011",
+      "to": "n010",
+      "distance_km": 1.0,
+      "travel_minutes": {
+        "morning": 2.41,
+        "daytime": 1.83,
+        "evening": 3.58,
+        "night": 2.03
+      }
+    },
+    {
+      "id": "n010_n016",
+      "from": "n010",
+      "to": "n016",
+      "distance_km": 1.01,
+      "travel_minutes": {
+        "morning": 3.03,
+        "daytime": 2.06,
+        "evening": 2.41,
+        "night": 1.74
+      }
+    },
+    {
+      "id": "n016_n010",
+      "from": "n016",
+      "to": "n010",
+      "distance_km": 1.01,
+      "travel_minutes": {
+        "morning": 3.31,
+        "daytime": 1.94,
+        "evening": 3.62,
+        "night": 1.74
+      }
+    },
+    {
+      "id": "n011_n017",
+      "from": "n011",
+      "to": "n017",
+      "distance_km": 1.0,
+      "travel_minutes": {
+        "morning": 2.74,
+        "daytime": 1.63,
+        "evening": 3.4,
+        "night": 1.85
+      }
+    },
+    {
+      "id": "n017_n011",
+      "from": "n017",
+      "to": "n011",
+      "distance_km": 1.0,
+      "travel_minutes": {
+        "morning": 2.9,
+        "daytime": 1.6,
+        "evening": 3.18,
+        "night": 2.06
+      }
+    },
+    {
+      "id": "n012_n013",
+      "from": "n012",
+      "to": "n013",
+      "distance_km": 0.83,
+      "travel_minutes": {
+        "morning": 2.67,
+        "daytime": 1.61,
+        "evening": 2.93,
+        "night": 1.24
+      }
+    },
+    {
+      "id": "n013_n012",
+      "from": "n013",
+      "to": "n012",
+      "distance_km": 0.83,
+      "travel_minutes": {
+        "morning": 2.37,
+        "daytime": 2.03,
+        "evening": 2.97,
+        "night": 1.38
+      }
+    },
+    {
+      "id": "n012_n018",
+      "from": "n012",
+      "to": "n018",
+      "distance_km": 1.04,
+      "travel_minutes": {
+        "morning": 2.57,
+        "daytime": 2.05,
+        "evening": 3.73,
+        "night": 1.74
+      }
+    },
+    {
+      "id": "n018_n012",
+      "from": "n018",
+      "to": "n012",
+      "distance_km": 1.04,
+      "travel_minutes": {
+        "morning": 3.37,
+        "daytime": 1.84,
+        "evening": 3.77,
+        "night": 1.46
+      }
+    },
+    {
+      "id": "n013_n014",
+      "from": "n013",
+      "to": "n014",
+      "distance_km": 1.03,
+      "travel_minutes": {
+        "morning": 3.4,
+        "daytime": 2.3,
+        "evening": 3.05,
+        "night": 1.56
+      }
+    },
+    {
+      "id": "n014_n013",
+      "from": "n014",
+      "to": "n013",
+      "distance_km": 1.03,
+      "travel_minutes": {
+        "morning": 2.31,
+        "daytime": 2.04,
+        "evening": 3.44,
+        "night": 1.9
+      }
+    },
+    {
+      "id": "n013_n019",
+      "from": "n013",
+      "to": "n019",
+      "distance_km": 0.71,
+      "travel_minutes": {
+        "morning": 1.93,
+        "daytime": 1.66,
+        "evening": 1.96,
+        "night": 1.41
+      }
+    },
+    {
+      "id": "n019_n013",
+      "from": "n019",
+      "to": "n013",
+      "distance_km": 0.71,
+      "travel_minutes": {
+        "morning": 2.16,
+        "daytime": 1.65,
+        "evening": 2.09,
+        "night": 1.54
+      }
+    },
+    {
+      "id": "n014_n015",
+      "from": "n014",
+      "to": "n015",
+      "distance_km": 0.75,
+      "travel_minutes": {
+        "morning": 2.34,
+        "daytime": 1.65,
+        "evening": 2.31,
+        "night": 1.08
+      }
+    },
+    {
+      "id": "n015_n014",
+      "from": "n015",
+      "to": "n014",
+      "distance_km": 0.75,
+      "travel_minutes": {
+        "morning": 2.48,
+        "daytime": 1.74,
+        "evening": 1.79,
+        "night": 1.34
+      }
+    },
+    {
+      "id": "n014_n020",
+      "from": "n014",
+      "to": "n020",
+      "distance_km": 0.98,
+      "travel_minutes": {
+        "morning": 2.2,
+        "daytime": 1.92,
+        "evening": 3.33,
+        "night": 1.48
+      }
+    },
+    {
+      "id": "n020_n014",
+      "from": "n020",
+      "to": "n014",
+      "distance_km": 0.98,
+      "travel_minutes": {
+        "morning": 2.29,
+        "daytime": 2.0,
+        "evening": 3.02,
+        "night": 1.89
+      }
+    },
+    {
+      "id": "n015_n016",
+      "from": "n015",
+      "to": "n016",
+      "distance_km": 0.95,
+      "travel_minutes": {
+        "morning": 2.1,
+        "daytime": 1.87,
+        "evening": 2.9,
+        "night": 1.73
+      }
+    },
+    {
+      "id": "n016_n015",
+      "from": "n016",
+      "to": "n015",
+      "distance_km": 0.95,
+      "travel_minutes": {
+        "morning": 3.14,
+        "daytime": 1.79,
+        "evening": 2.93,
+        "night": 1.97
+      }
+    },
+    {
+      "id": "n015_n021",
+      "from": "n015",
+      "to": "n021",
+      "distance_km": 0.91,
+      "travel_minutes": {
+        "morning": 2.38,
+        "daytime": 1.63,
+        "evening": 2.15,
+        "night": 1.78
+      }
+    },
+    {
+      "id": "n021_n015",
+      "from": "n021",
+      "to": "n015",
+      "distance_km": 0.91,
+      "travel_minutes": {
+        "morning": 2.05,
+        "daytime": 1.84,
+        "evening": 2.59,
+        "night": 1.47
+      }
+    },
+    {
+      "id": "n016_n017",
+      "from": "n016",
+      "to": "n017",
+      "distance_km": 0.82,
+      "travel_minutes": {
+        "morning": 2.27,
+        "daytime": 1.96,
+        "evening": 2.18,
+        "night": 1.75
+      }
+    },
+    {
+      "id": "n017_n016",
+      "from": "n017",
+      "to": "n016",
+      "distance_km": 0.82,
+      "travel_minutes": {
+        "morning": 2.04,
+        "daytime": 1.94,
+        "evening": 2.21,
+        "night": 1.32
+      }
+    },
+    {
+      "id": "n016_n022",
+      "from": "n016",
+      "to": "n022",
+      "distance_km": 1.03,
+      "travel_minutes": {
+        "morning": 2.75,
+        "daytime": 1.86,
+        "evening": 2.67,
+        "night": 2.1
+      }
+    },
+    {
+      "id": "n022_n016",
+      "from": "n022",
+      "to": "n016",
+      "distance_km": 1.03,
+      "travel_minutes": {
+        "morning": 3.33,
+        "daytime": 1.96,
+        "evening": 3.74,
+        "night": 2.0
+      }
+    },
+    {
+      "id": "n017_n023",
+      "from": "n017",
+      "to": "n023",
+      "distance_km": 0.86,
+      "travel_minutes": {
+        "morning": 2.58,
+        "daytime": 1.45,
+        "evening": 2.0,
+        "night": 1.68
+      }
+    },
+    {
+      "id": "n023_n017",
+      "from": "n023",
+      "to": "n017",
+      "distance_km": 0.86,
+      "travel_minutes": {
+        "morning": 2.67,
+        "daytime": 1.82,
+        "evening": 2.64,
+        "night": 1.52
+      }
+    },
+    {
+      "id": "n018_n019",
+      "from": "n018",
+      "to": "n019",
+      "distance_km": 0.93,
+      "travel_minutes": {
+        "morning": 2.41,
+        "daytime": 1.67,
+        "evening": 2.41,
+        "night": 1.55
+      }
+    },
+    {
+      "id": "n019_n018",
+      "from": "n019",
+      "to": "n018",
+      "distance_km": 0.93,
+      "travel_minutes": {
+        "morning": 2.32,
+        "daytime": 1.56,
+        "evening": 2.98,
+        "night": 1.36
+      }
+    },
+    {
+      "id": "n019_n020",
+      "from": "n019",
+      "to": "n020",
+      "distance_km": 0.79,
+      "travel_minutes": {
+        "morning": 2.01,
+        "daytime": 1.95,
+        "evening": 2.3,
+        "night": 1.39
+      }
+    },
+    {
+      "id": "n020_n019",
+      "from": "n020",
+      "to": "n019",
+      "distance_km": 0.79,
+      "travel_minutes": {
+        "morning": 2.14,
+        "daytime": 1.67,
+        "evening": 2.04,
+        "night": 1.11
+      }
+    },
+    {
+      "id": "n020_n021",
+      "from": "n020",
+      "to": "n021",
+      "distance_km": 0.91,
+      "travel_minutes": {
+        "morning": 2.26,
+        "daytime": 1.95,
+        "evening": 2.27,
+        "night": 1.72
+      }
+    },
+    {
+      "id": "n021_n020",
+      "from": "n021",
+      "to": "n020",
+      "distance_km": 0.91,
+      "travel_minutes": {
+        "morning": 2.55,
+        "daytime": 2.3,
+        "evening": 2.53,
+        "night": 1.38
+      }
+    },
+    {
+      "id": "n021_n022",
+      "from": "n021",
+      "to": "n022",
+      "distance_km": 1.03,
+      "travel_minutes": {
+        "morning": 2.26,
+        "daytime": 2.4,
+        "evening": 3.7,
+        "night": 2.02
+      }
+    },
+    {
+      "id": "n022_n021",
+      "from": "n022",
+      "to": "n021",
+      "distance_km": 1.03,
+      "travel_minutes": {
+        "morning": 2.72,
+        "daytime": 2.1,
+        "evening": 2.73,
+        "night": 1.85
+      }
+    },
+    {
+      "id": "n022_n023",
+      "from": "n022",
+      "to": "n023",
+      "distance_km": 0.82,
+      "travel_minutes": {
+        "morning": 1.9,
+        "daytime": 1.36,
+        "evening": 2.58,
+        "night": 1.76
+      }
+    },
+    {
+      "id": "n023_n022",
+      "from": "n023",
+      "to": "n022",
+      "distance_km": 0.82,
+      "travel_minutes": {
+        "morning": 2.2,
+        "daytime": 1.87,
+        "evening": 2.6,
+        "night": 1.57
+      }
+    }
+  ],
+  "stations": [
+    {
+      "id": "s000",
+      "node_id": "n000",
+      "kind": "residential",
+      "available": 16,
+      "target": 27
+    },
+    {
+      "id": "s001",
+      "node_id": "n004",
+      "kind": "transit",
+      "available": 0,
+      "target": 6
+    },
+    {
+      "id": "s002",
+      "node_id": "n005",
+      "kind": "business",
+      "available": 0,
+      "target": 5
+    },
+    {
+      "id": "s003",
+      "node_id": "n006",
+      "kind": "leisure",
+      "available": 15,
+      "target": 7
+    },
+    {
+      "id": "s004",
+      "node_id": "n007",
+      "kind": "residential",
+      "available": 19,
+      "target": 18
+    },
+    {
+      "id": "s005",
+      "node_id": "n008",
+      "kind": "transit",
+      "available": 0,
+      "target": 4
+    },
+    {
+      "id": "s006",
+      "node_id": "n009",
+      "kind": "business",
+      "available": 11,
+      "target": 4
+    },
+    {
+      "id": "s007",
+      "node_id": "n010",
+      "kind": "leisure",
+      "available": 7,
+      "target": 3
+    },
+    {
+      "id": "s008",
+      "node_id": "n011",
+      "kind": "residential",
+      "available": 31,
+      "target": 25
+    },
+    {
+      "id": "s009",
+      "node_id": "n012",
+      "kind": "transit",
+      "available": 0,
+      "target": 4
+    },
+    {
+      "id": "s010",
+      "node_id": "n013",
+      "kind": "business",
+      "available": 9,
+      "target": 6
+    },
+    {
+      "id": "s011",
+      "node_id": "n014",
+      "kind": "leisure",
+      "available": 4,
+      "target": 6
+    },
+    {
+      "id": "s012",
+      "node_id": "n015",
+      "kind": "residential",
+      "available": 8,
+      "target": 16
+    },
+    {
+      "id": "s013",
+      "node_id": "n016",
+      "kind": "transit",
+      "available": 8,
+      "target": 2
+    },
+    {
+      "id": "s014",
+      "node_id": "n018",
+      "kind": "business",
+      "available": 2,
+      "target": 5
+    },
+    {
+      "id": "s015",
+      "node_id": "n019",
+      "kind": "leisure",
+      "available": 0,
+      "target": 2
+    },
+    {
+      "id": "s016",
+      "node_id": "n020",
+      "kind": "residential",
+      "available": 22,
+      "target": 19
+    },
+    {
+      "id": "s017",
+      "node_id": "n021",
+      "kind": "transit",
+      "available": 10,
+      "target": 4
+    },
+    {
+      "id": "s018",
+      "node_id": "n022",
+      "kind": "business",
+      "available": 0,
+      "target": 3
+    },
+    {
+      "id": "s019",
+      "node_id": "n023",
+      "kind": "leisure",
+      "available": 11,
+      "target": 7
+    }
+  ],
+  "trucks": [
+    {
+      "id": "v0",
+      "start_node_id": "n017",
+      "capacity": 10,
+      "initial_load": 0
+    },
+    {
+      "id": "v1",
+      "start_node_id": "n022",
+      "capacity": 10,
+      "initial_load": 0
+    },
+    {
+      "id": "v2",
+      "start_node_id": "n007",
+      "capacity": 10,
+      "initial_load": 0
+    }
+  ],
+  "events": [
+    {
+      "at_minute": 2,
+      "edge_ids": [
+        "n014_n015",
+        "n015_n014"
+      ]
+    }
+  ],
+  "seed": 66
+}

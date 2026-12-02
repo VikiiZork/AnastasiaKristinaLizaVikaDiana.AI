@@ -1,0 +1,34 @@
+{
+  "solution": {
+    "routes": [
+      {
+        "truck_id": "v0",
+        "stops": [
+          {
+            "station_id": "a",
+            "pickup": 10
+          },
+          {
+            "station_id": "d",
+            "drop": 10
+          },
+          {
+            "station_id": "a",
+            "pickup": 10
+          },
+          {
+            "station_id": "d",
+            "drop": 10
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "makespan_minutes": 12,
+    "distance_km": 6,
+    "unmet_target": 0,
+    "reroute_count": 0,
+    "complete": true
+  }
+}
