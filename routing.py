@@ -5,7 +5,7 @@ import json
 import math
 import sys
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
@@ -704,6 +704,10 @@ def _validate_closure_event(
         raise ValueError(
             f"Closure event at_minute ({at_min}) is earlier than current simulation minute ({current_minute})"
         )
+    if at_min >= graph.deadline_minutes:
+        raise ValueError(
+            f"Closure event at_minute ({at_min}) must be < deadline_minutes ({graph.deadline_minutes})"
+        )
 
     if not isinstance(ev_edges_raw, (list, tuple)) or len(ev_edges_raw) == 0:
         raise ValueError("event.edge_ids must be a non-empty list/tuple")
@@ -846,7 +850,8 @@ def apply_closure(
 ) -> List[Dict[str, Any]]:
     """
     Independent online event entry point:
-    1. Strictly validates event timestamp (>= 0 and >= current_minute) and edge_ids.
+    1. Strictly validates event timestamp (0 <= at_minute < deadline_minutes, >= current_minute)
+       and non-empty unique edge_ids.
     2. Reveals newly closed edges into fleet_state["closed_edges"].
     3. If reoptimize_stops_fn is supplied, calls it to re-optimize remaining stops;
        otherwise performs local A* leg re-routing for every affected truck.
@@ -880,14 +885,14 @@ def apply_closure(
 class OnlineRoutingEngine:
     """
     Stateful two-phase event-driven simulation engine for true online execution.
-    Does NOT read case["events"] automatically; external callers advance time
-    with advance_to(minute) and inject unexpected closures via on_closure(event).
+    Isolates future scheduled events (self.graph.events is always empty) so neither
+    the engine nor any reoptimize_stops_fn callback can read future closures.
 
     Boundary semantics for advance_to(t):
-    - PHASE_ARRIVE events at minute <= t (including arrivals and station service at exact t)
+    - PHASE_ARRIVE events at minute <= t (arrivals and station drop/pickup at exact t)
       are completed.
-    - PHASE_DEPART events at exact boundary t are held pending so any closure arriving at t
-      takes priority before a truck enters its next road edge.
+    - PHASE_DEPART events at exact boundary t are held pending so any on_closure() call
+      at t takes priority before a truck enters its next road edge.
     """
 
     def __init__(
@@ -900,7 +905,8 @@ class OnlineRoutingEngine:
     ) -> None:
         if metric not in ("minutes", "distance_km"):
             raise ValueError(f"Unsupported metric: {metric}")
-        self.graph: RoadGraph = case if isinstance(case, RoadGraph) else build_graph(case)
+        base_graph = case if isinstance(case, RoadGraph) else build_graph(case)
+        self.graph: RoadGraph = replace(base_graph, events=[])
         self.metric = metric
         self.strict_deadline = strict_deadline
         self.reoptimize_stops_fn = reoptimize_stops_fn
@@ -1021,7 +1027,7 @@ class OnlineRoutingEngine:
                         heapq.heappush(self._heap, (minute, PHASE_DEPART, tid))
                     continue
 
-                # PHASE_DEPART: check closures again before entering next road edge
+                # PHASE_DEPART: verify closures before entering next road edge
                 if st["stop_index"] >= len(st["stops"]):
                     continue
 
@@ -1045,7 +1051,6 @@ class OnlineRoutingEngine:
 
                 remaining: List[str] = st["leg_remaining"]
                 if not remaining:
-                    # Handle degenerate reroute to current node
                     if self._service_stops_at_current_node(st, minute):
                         heapq.heappush(self._heap, (minute, PHASE_DEPART, tid))
                     continue
@@ -1169,18 +1174,20 @@ def online_reroute_sim(
     reoptimize_stops_fn: Optional[Callable[[RoadGraph, Dict[str, Any]], None]] = None,
 ) -> Dict[str, Any]:
     """
-    Replay driver over OnlineRoutingEngine using case.events sequentially
-    (no lookahead on future events).
+    Replay driver over OnlineRoutingEngine feeding scheduled case.events sequentially
+    while keeping engine.graph.events isolated (no lookahead).
     """
     try:
+        base_graph = case if isinstance(case, RoadGraph) else build_graph(case)
+        scheduled_events = list(base_graph.events)
         engine = OnlineRoutingEngine(
-            case,
+            base_graph,
             solution,
             metric=metric,
             strict_deadline=strict_deadline,
             reoptimize_stops_fn=reoptimize_stops_fn,
         )
-        for ev in engine.graph.events:
+        for ev in scheduled_events:
             engine.on_closure(ev)
         engine.run_to_completion()
         return engine.get_result()
@@ -1290,10 +1297,9 @@ def _run_self_tests() -> None:
     assert res_junc["metrics"]["reroute_count"] == 1
     assert res_junc["executed_solution"]["routes"][0]["stops"][1]["edge_ids"] == ["A_X", "X_C", "C_D"]
 
-    # 4. True streaming OnlineRoutingEngine at exact boundary (advance_to(2.0) -> on_closure(2.0) -> advance_to(8.0))
-    case_no_events = json.loads(json.dumps(case))
-    case_no_events["events"] = []
-    engine = OnlineRoutingEngine(case_no_events, plan_with_edges)
+    # 4. True streaming OnlineRoutingEngine isolates future case["events"] and handles exact boundary
+    engine = OnlineRoutingEngine(case, plan_with_edges)
+    assert engine.graph.events == []
     engine.advance_to(2.0)
     assert engine.fleet_state["trucks"]["v0"]["node"] == "X"
     triggered = engine.on_closure({"at_minute": 2.0, "edge_ids": ["X_D", "D_X"]})
@@ -1308,6 +1314,8 @@ def _run_self_tests() -> None:
     # 5. Strict closure event checks in on_closure / apply_closure
     _expect_error(lambda: engine.on_closure({"at_minute": -1.0, "edge_ids": ["X_C"]}), "negative event time")
     _expect_error(lambda: engine.on_closure({"at_minute": 5.0, "edge_ids": ["X_C"]}), "backdated event")
+    _expect_error(lambda: engine.on_closure({"at_minute": 180.0, "edge_ids": ["X_C"]}), "event at deadline")
+    _expect_error(lambda: engine.on_closure({"at_minute": 190.0, "edge_ids": ["X_C"]}), "event after deadline")
     _expect_error(lambda: engine.on_closure({"at_minute": 8.0, "edge_ids": []}), "empty event edge_ids")
     _expect_error(lambda: engine.on_closure({"at_minute": 8.0, "edge_ids": ["X_C", "X_C"]}), "duplicate event edge_ids")
     _expect_error(lambda: engine.on_closure({"at_minute": 8.0, "edge_ids": ["NO_SUCH_EDGE"]}), "unknown event edge_id")
